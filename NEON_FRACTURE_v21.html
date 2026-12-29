@@ -107,6 +107,24 @@ function line(a,b,color=0xffffaa){
  m.renderOrder=20;
  scene.add(m);effects.push(m);
 }
+// Moving eight-sided neon energy bolts, distinct from the player's shotgun tracers.
+function enemyBolt(start,end,type,willHit,damage){
+ const delta=end.clone().sub(start),distance=delta.length();
+ if(distance<.05)return;
+ const color=type===2?0xffdc48:0xff357e;
+ const group=new T.Group();
+ const core=new T.Mesh(new T.CylinderGeometry(.13,.13,.72,8),
+  new T.MeshBasicMaterial({color,depthTest:false}));
+ const glow=new T.Mesh(new T.CylinderGeometry(.25,.25,.84,8),
+  new T.MeshBasicMaterial({color,transparent:true,opacity:.23,depthWrite:false,depthTest:false}));
+ group.add(glow,core);
+ group.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.clone().normalize());
+ group.position.copy(start);group.renderOrder=25;
+ scene.add(group);
+ effects.push(group);
+ group.userData={life:Math.max(.12,distance/24),bolt:true,start:start.clone(),end:end.clone(),
+  elapsed:0,duration:Math.max(.12,distance/24),willHit,damage,color};
+}
 function shoot(){if(!running||paused)return;beep();let a,dir;
 if(player.flat){a=avatar.position.clone();let ndc=new T.Vector2(pointer.x,pointer.y);ray.setFromCamera(ndc,cam2);let plane=new T.Plane();plane.setFromNormalAndCoplanarPoint(player.normal,a);let target=ray.ray.origin.clone();plane.projectPoint(target,target);dir=target.sub(a).normalize();if(dir.lengthSq()<.001)return;a.addScaledVector(dir,.5)}
 else{a=cam3.position.clone();dir=new T.Vector3(0,0,-1).applyQuaternion(cam3.quaternion)}
@@ -121,8 +139,10 @@ function update(dt){let p=cam3.position;
 if(player.flat){let dx=(+!!keys.KeyD-+!!keys.KeyA)*dt*6,dy=(+!!keys.KeyW-+!!keys.KeyS)*dt*6;let next=player.flatPos.clone().addScaledVector(player.u,dx).addScaledVector(player.v,dy);let bounds=player.surfaceObj?new T.Box3().setFromObject(player.surfaceObj):new T.Box3(new T.Vector3(-90,.1,-90),new T.Vector3(90,11,90));let q=bounds.clone().expandByScalar(.4);if(q.containsPoint(next)){player.flatPos.copy(next);avatar.position.copy(next)}sync2()}
 else{let f=new T.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new T.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),v=new T.Vector3();if(keys.KeyW)v.add(f);if(keys.KeyS)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);if(v.length())v.normalize().multiplyScalar(dt*7);let next=p.clone();next.x+=v.x;if(!collides(next))p.x=next.x;next.copy(p);next.z+=v.z;if(!collides(next))p.z=next.z;if(keys.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=20*dt;p.y+=player.vy*dt;if(p.y<1.7){p.y=1.7;player.vy=0;player.ground=true}}
 for(const e of enemies){if(e.hp<=0)continue;e.cool-=dt;if(e.type===3){let toward=p.clone().sub(e.m.position);toward.y=0;if(toward.length()<17&&toward.length()>2){let step=toward.normalize().multiplyScalar(dt*.9),n=e.m.position.clone().add(step);if(!collides(n,.8))e.m.position.copy(n)}e.m.rotation.y+=dt}else{e.m.material.opacity=.9}
-if(e.cool<=0){e.cool=e.type===2?1.5:1.2;if((e.type===2)!==player.flat)continue;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];line(a,impact?impact.point:b,e.type===2?0xffd34d:0xff3366);if(!impact)hurt(e.type===2?4:3)}}}
-for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.userData.life-=dt;if(e.userData.v)e.position.addScaledVector(e.userData.v,dt);if(e.userData.life<=0){scene.remove(e);e.geometry.dispose();effects.splice(i,1)}}
+if(e.cool<=0){e.cool=e.type===2?1.5:1.2;if((e.type===2)!==player.flat)continue;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];enemyBolt(a,impact?impact.point:b,e.type,!impact,e.type===2?4:3)}}}
+for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.userData.life-=dt;if(e.userData.bolt){let u=e.userData;u.elapsed+=dt;e.position.lerpVectors(u.start,u.end,Math.min(1,u.elapsed/u.duration));if(u.elapsed>=u.duration){if(u.willHit)hurt(u.damage);spark(u.end,u.color,5);u.life=0}}
+else if(e.userData.v)e.position.addScaledVector(e.userData.v,dt);
+if(e.userData.life<=0){scene.remove(e);e.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.dispose)o.material.dispose()});effects.splice(i,1)}}
 document.getElementById('count').textContent='ENEMIES '+enemies.filter(e=>e.hp>0).length}
 let running=false,last=performance.now();function loop(t){requestAnimationFrame(loop);let dt=Math.min(.035,(t-last)/1000);last=t;if(running&&!paused)update(dt);renderer.render(scene,cam)}loop(last);
 document.getElementById('go').onclick=()=>{document.getElementById('menu').style.display='none';running=true;renderer.domElement.requestPointerLock?.()};
