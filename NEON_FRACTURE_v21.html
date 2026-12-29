@@ -14,7 +14,7 @@ const mat=(c,e=c)=>new T.MeshStandardMaterial({color:c,emissive:e,emissiveIntens
 // Synthwave sunset: luminous striped disc at the far horizon.
 const sun=new T.Group(),sunMat=new T.MeshBasicMaterial({color:0xff578f,side:T.DoubleSide,fog:false});
 for(let j=0;j<12;j++){let y=-5+j*.85;let width=Math.sqrt(Math.max(0,36-y*y));let strip=new T.Mesh(new T.PlaneGeometry(width*2,j<5?.36:.65),sunMat);strip.position.y=y;sun.add(strip)}
-sun.position.set(0,11,-80);scene.add(sun);
+sun.position.set(0,15,-80);sun.scale.setScalar(2.1);scene.add(sun);
 const horizon=new T.Group();scene.add(horizon);horizon.add(sun);const terrainMat=mat(0x110b29,0x310b49);
 for(let i=0;i<17;i++){let x=-55+i*7;let h=4+(i*17%11);let peak=new T.Mesh(new T.ConeGeometry(4+(i%3),h,3),terrainMat);peak.position.set(x,h/2,-52-(i%3)*3);peak.rotation.y=i*.7;horizon.add(peak)}
 const walls=[],blocks=[];
@@ -57,7 +57,7 @@ document.getElementById('volume').oninput=e=>{volume=+e.target.value/100;documen
 function enemy3(x,y,z){let m=new T.Mesh(new T.IcosahedronGeometry(.7,1),mat(0xff275f,0xff004d));m.position.set(x,y,z);scene.add(m);enemies.push({m,type:3,hp:4,cool:1+Math.random()})}
 function enemy2(s,a,b){let m=new T.Mesh(new T.PlaneGeometry(1.2,1.5),new T.MeshBasicMaterial({color:0x48ff91,side:T.DoubleSide}));if(s==='back')m.position.set(a,b,-17.43);if(s==='left'){m.position.set(-17.43,b,a);m.rotation.y=Math.PI/2}if(s==='floor'){m.position.set(a,.06,b);m.rotation.x=-Math.PI/2}scene.add(m);enemies.push({m,type:2,s,hp:3,cool:1+Math.random()})}
 enemy3(7,1.5,-2);enemy3(-7,1.5,-6);enemy3(11,1.5,5);
-enemy2('back',-8,3);enemy2('back',7,4);enemy2('left',-8,3);enemy2('floor',-6,6);enemy2('floor',7,7);
+enemy2('floor',-6,6);enemy2('floor',7,7);enemy2('floor',-12,-4);enemy2('floor',12,2);
 function faceEnemy(x,y,z,ry=0){let m=new T.Mesh(new T.PlaneGeometry(1.2,1.5),new T.MeshBasicMaterial({color:0x48ff91,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);enemies.push({m,type:2,s:'object',hp:3,cool:1.4})}
 faceEnemy(0,2.5,-4.47);faceEnemy(-9,2,-7.97);faceEnemy(9,3,-9.47);
 const avatar=new T.Mesh(new T.SphereGeometry(.46,20,16),new T.MeshBasicMaterial({color:0xff264f}));scene.add(avatar);avatar.visible=false;
@@ -121,7 +121,7 @@ function update(dt){let p=cam3.position;
 if(player.flat){let dx=(+!!keys.KeyD-+!!keys.KeyA)*dt*6,dy=(+!!keys.KeyW-+!!keys.KeyS)*dt*6;let next=player.flatPos.clone().addScaledVector(player.u,dx).addScaledVector(player.v,dy);let bounds=player.surfaceObj?new T.Box3().setFromObject(player.surfaceObj):new T.Box3(new T.Vector3(-90,.1,-90),new T.Vector3(90,11,90));let q=bounds.clone().expandByScalar(.4);if(q.containsPoint(next)){player.flatPos.copy(next);avatar.position.copy(next)}sync2()}
 else{let f=new T.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new T.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),v=new T.Vector3();if(keys.KeyW)v.add(f);if(keys.KeyS)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);if(v.length())v.normalize().multiplyScalar(dt*7);let next=p.clone();next.x+=v.x;if(!collides(next))p.x=next.x;next.copy(p);next.z+=v.z;if(!collides(next))p.z=next.z;if(keys.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=20*dt;p.y+=player.vy*dt;if(p.y<1.7){p.y=1.7;player.vy=0;player.ground=true}}
 for(const e of enemies){if(e.hp<=0)continue;e.cool-=dt;if(e.type===3){let toward=p.clone().sub(e.m.position);toward.y=0;if(toward.length()<17&&toward.length()>2){let step=toward.normalize().multiplyScalar(dt*.9),n=e.m.position.clone().add(step);if(!collides(n,.8))e.m.position.copy(n)}e.m.rotation.y+=dt}else{e.m.material.opacity=.9}
-if(e.cool<=0){e.cool=e.type===2?1.5:1.2;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];line(a,impact?impact.point:b,e.type===2?0x55ff99:0xff3366);if(!impact)hurt(e.type===2?4:3)}}}
+if(e.cool<=0){e.cool=e.type===2?1.5:1.2;if((e.type===2)!==player.flat)continue;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];line(a,impact?impact.point:b,e.type===2?0xffd34d:0xff3366);if(!impact)hurt(e.type===2?4:3)}}}
 for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.userData.life-=dt;if(e.userData.v)e.position.addScaledVector(e.userData.v,dt);if(e.userData.life<=0){scene.remove(e);e.geometry.dispose();effects.splice(i,1)}}
 document.getElementById('count').textContent='ENEMIES '+enemies.filter(e=>e.hp>0).length}
 let running=false,last=performance.now();function loop(t){requestAnimationFrame(loop);let dt=Math.min(.035,(t-last)/1000);last=t;if(running&&!paused)update(dt);renderer.render(scene,cam)}loop(last);
