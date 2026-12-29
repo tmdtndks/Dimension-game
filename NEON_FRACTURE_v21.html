@@ -1,6 +1,6 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEON FRACTURE v19</title><style>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEON FRACTURE v20</title><style>
 html,body{margin:0;overflow:hidden;background:#02040b;color:#dff;font:15px Arial}canvas{display:block}#hud{position:fixed;top:16px;left:20px;pointer-events:none;text-shadow:0 0 9px cyan;line-height:1.8}#hud b{font-size:22px;letter-spacing:3px}#tip{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;text-shadow:0 0 8px cyan;pointer-events:none}#menu{position:fixed;inset:0;background:#020711ed;display:grid;place-items:center}#panel{border:1px solid cyan;box-shadow:0 0 45px #008c9c;padding:30px;max-width:620px;line-height:1.7}button{padding:12px 26px;background:#05313a;border:1px solid cyan;color:white;cursor:pointer}#aim{position:fixed;pointer-events:none;color:white;transform:translate(-50%,-50%);font-size:23px;text-shadow:0 0 8px cyan}#settings{position:fixed;inset:0;background:#020711ed;display:none;place-items:center;z-index:8}#settings .box{border:1px solid cyan;padding:30px;min-width:300px;background:#07111b;box-shadow:0 0 35px #008c9c}#settings input{width:100%}#settings button{margin-top:16px}#healthTrack{width:230px;height:17px;border:1px solid #8ff;background:#24101e;box-shadow:0 0 10px #0ff;overflow:hidden}#healthFill{height:100%;width:100%;background:linear-gradient(90deg,#ff346d,#ff9d77);transition:width .15s}#ending{position:fixed;inset:0;z-index:7;display:none;place-items:center;text-align:center;pointer-events:none;background:#02071177}#ending h1{font-size:clamp(35px,6vw,78px);letter-spacing:.12em;text-shadow:0 0 25px #ff6bcc}#ending p{font-size:20px}#flash{position:fixed;inset:0;background:red;opacity:0;pointer-events:none}
-</style></head><body><div id="hud"><b>NEON FRACTURE</b><div id="mode">3D MODE</div><div id="hp">HP 100 / 100</div><div id="healthTrack"><div id="healthFill"></div></div><div id="count"></div><div id="debuggerCount">DEBUGGER 5 / 5 · +35 HP</div></div><div id="aim">+</div><div id="tip">WASD 이동 · 클릭 샷건 · E 차원 부착/해제 · SPACE 점프 · P 설정/일시정지 · ESC 마우스 해제</div><div id="flash"></div><div id="ending"><div><h1 id="endingTitle"></h1><p id="endingSub"></p></div></div><div id="settings"><div class="box"><h2 id="settingsTitle">SETTINGS / PAUSED</h2><p id="kills">KILLS 0</p><label>MASTER VOLUME <span id="voltext">35%</span><input id="volume" type="range" min="0" max="100" value="35"></label><br><button id="resume">RESUME</button> <button id="restart">RESTART GAME</button></div></div><div id="menu"><div id="panel"><h1>NEON FRACTURE / DIMENSION SHIFT</h1><p>3D 적은 3D에서, 평면 적은 같은 2D 표면에 붙었을 때만 공격할 수 있습니다. 2D 모드에서는 빨간 원이 플레이어이며 마우스 커서로 조준합니다. 네온 큐브는 실제 장애물입니다. 청록색 DEBUGGER 아이템을 가까이서 획득하면 체력이 35 회복됩니다.</p><button id="go">START</button></div></div>
+</style></head><body><div id="hud"><b>NEON FRACTURE</b><div id="mode">3D MODE</div><div id="hp">HP 100 / 100</div><div id="healthTrack"><div id="healthFill"></div></div><div id="count"></div><div id="debuggerCount">DEBUGGER 5 / 5 · +35 HP</div></div><div id="aim">+</div><div id="tip">WASD 이동 · 클릭 샷건 · E 차원 부착/해제 · SPACE 점프 · P 설정/일시정지 · ESC 마우스 해제</div><div id="flash"></div><div id="ending"><div><h1 id="endingTitle"></h1><p id="endingSub"></p></div></div><div id="settings"><div class="box"><h2 id="settingsTitle">SETTINGS / PAUSED</h2><p id="kills">KILLS 0</p><label>SFX VOLUME <span id="voltext">35%</span><input id="volume" type="range" min="0" max="100" value="35"></label><br><label>BACKGROUND MUSIC <span id="musictext">28%</span><input id="musicVolume" type="range" min="0" max="100" value="28"></label><br><button id="resume">RESUME</button> <button id="restart">RESTART GAME</button></div></div><div id="menu"><div id="panel"><h1>NEON FRACTURE / DIMENSION SHIFT</h1><p>3D 적은 3D에서, 평면 적은 같은 2D 표면에 붙었을 때만 공격할 수 있습니다. 2D 모드에서는 빨간 원이 플레이어이며 마우스 커서로 조준합니다. 네온 큐브는 실제 장애물입니다. 청록색 DEBUGGER 아이템을 가까이서 획득하면 체력이 35 회복됩니다.</p><button id="go">START</button></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}</script><script type="module">
 import * as T from 'three';
 const scene=new T.Scene();scene.background=new T.Color(0x02040b);scene.fog=new T.FogExp2(0x08051b,.009);
@@ -115,13 +115,38 @@ function collides(p,r=.35){for(const m of [...blocks,...formations]){let b=new T
 const player={hp:100,yaw:0,pitch:0,vy:0,ground:true,flat:false,surface:null};
 const keys={},enemies=[],effects=[];let kills=0,paused=false,volume=.35,audio=null,gameOver=false,won=false,endingTimer=null,lastDamageAt=-999;
 function beep(){if(!volume)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(140,audio.currentTime);o.frequency.exponentialRampToValueAtTime(48,audio.currentTime+.13);g.gain.setValueAtTime(.13*volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.16)}catch(e){}}
+// Original procedural ambient synthwave score; Web Audio only, no external audio files.
+let musicGain=null,musicTimer=null,musicStep=0,musicVolume=.28;
+function musicTone(freq,when,duration,level,kind='sine',filterFreq=1600){
+ const osc=audio.createOscillator(),gain=audio.createGain(),filter=audio.createBiquadFilter();
+ osc.type=kind;osc.frequency.setValueAtTime(freq,when);filter.type='lowpass';filter.frequency.value=filterFreq;
+ gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,level),when+.09);
+ gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(filter).connect(gain).connect(musicGain);osc.start(when);osc.stop(when+duration+.04);
+}
+function musicBeat(){
+ if(!audio||!musicGain||gameOver)return;
+ const t=audio.currentTime+.045,step=musicStep++%32;
+ const chords=[[110,164.81,220,261.63],[87.31,130.81,174.61,220],[130.81,196,261.63,329.63],[98,146.83,196,246.94]];
+ const chord=chords[Math.floor(step/8)];
+ if(step%8===0){chord.forEach((f,i)=>musicTone(f,t,3.7,i===0?.034:.019,'sine',900));musicTone(chord[0]/2,t,3.4,.037,'triangle',450)}
+ if(step%2===0){const arps=[0,2,1,3,2,1,3,1];musicTone(chord[arps[Math.floor(step/2)%8]*2],t,.43,.009,'triangle',1400)}
+ if(step%4===0)musicTone(chord[0]/2,t,.48,.016,'sine',200);
+}
+function startMusic(){
+ try{
+  audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume();
+  if(!musicGain){musicGain=audio.createGain();musicGain.gain.value=musicVolume;musicGain.connect(audio.destination)}
+  if(!musicTimer){musicBeat();musicTimer=setInterval(musicBeat,430)}
+ }catch(e){console.warn('Music unavailable',e)}
+}
 function pause(on){if(gameOver&&!on)return;paused=on;document.getElementById('settings').style.display=on?'grid':'none';document.getElementById('kills').textContent='KILLS '+kills; if(on)document.exitPointerLock?.();else if(!player.flat)renderer.domElement.requestPointerLock?.()}
 document.getElementById('resume').onclick=()=>pause(false);
 document.getElementById('restart').onclick=()=>location.reload();
 function healthUI(){document.getElementById('hp').textContent='HP '+player.hp+' / 100';document.getElementById('healthFill').style.width=player.hp+'%'}
 function endGame(victory){
  if(gameOver)return;
- gameOver=true;won=victory;running=false;document.exitPointerLock?.();
+ gameOver=true;won=victory;running=false;if(musicTimer){clearInterval(musicTimer);musicTimer=null}if(musicGain)musicGain.gain.setTargetAtTime(0,audio.currentTime,.35);document.exitPointerLock?.();
  document.getElementById('aim').style.display='none';
  document.getElementById('ending').style.display='grid';
  document.getElementById('endingTitle').textContent=victory?'모든 버그 제거':'사망';
@@ -140,6 +165,7 @@ function endGame(victory){
 }
 
 document.getElementById('volume').oninput=e=>{volume=+e.target.value/100;document.getElementById('voltext').textContent=e.target.value+'%'};
+document.getElementById('musicVolume').oninput=e=>{musicVolume=+e.target.value/100;document.getElementById('musictext').textContent=e.target.value+'%';if(musicGain)musicGain.gain.setTargetAtTime(musicVolume,audio.currentTime,.04)};
 function enemy3(x,y,z){let m=new T.Mesh(new T.IcosahedronGeometry(.7,1),mat(0xff275f,0xff004d));m.position.set(x,y,z);scene.add(m);enemies.push({m,type:3,hp:4,cool:1+Math.random()})}
 function enemy2(s,a,b){let m=new T.Mesh(new T.PlaneGeometry(1.2,1.5),new T.MeshBasicMaterial({color:0x48ff91,side:T.DoubleSide}));if(s==='back')m.position.set(a,b,-17.43);if(s==='left'){m.position.set(-17.43,b,a);m.rotation.y=Math.PI/2}if(s==='floor'){
  m.position.set(a,.06,b);m.rotation.x=-Math.PI/2;
@@ -313,7 +339,7 @@ document.getElementById('count').textContent='ENEMIES '+enemies.filter(e=>e.hp>0
 let running=false,last=performance.now();function loop(t){requestAnimationFrame(loop);let dt=Math.min(.035,(t-last)/1000);last=t;if(running&&!paused)update(dt);
 else if(gameOver){for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.userData.life-=dt;if(e.userData.v)e.position.addScaledVector(e.userData.v,dt);if(e.userData.life<=0){scene.remove(e);effects.splice(i,1)}}}
 renderer.render(scene,cam)}loop(last);
-document.getElementById('go').onclick=()=>{document.getElementById('menu').style.display='none';running=true;renderer.domElement.requestPointerLock?.()};
+document.getElementById('go').onclick=()=>{document.getElementById('menu').style.display='none';running=true;startMusic();renderer.domElement.requestPointerLock?.()};
 renderer.domElement.addEventListener('mousedown',e=>{if(e.button!==0||!running||paused)return;shoot();if(!player.flat&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.()});
 document.addEventListener('mousemove',e=>{pointer.px=e.clientX;pointer.py=e.clientY;pointer.x=e.clientX/innerWidth*2-1;pointer.y=1-e.clientY/innerHeight*2;if(player.flat){aim.style.left=e.clientX+'px';aim.style.top=e.clientY+'px'}else{aim.style.left='50%';aim.style.top='50%'}if(!running||player.flat||document.pointerLockElement!==renderer.domElement)return;player.yaw-=e.movementX*.0022;player.pitch=T.MathUtils.clamp(player.pitch-e.movementY*.0022,-1.45,1.45);cam3.rotation.y=player.yaw;cam3.rotation.x=player.pitch});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyP'&&!e.repeat&&running&&!gameOver)pause(!paused);if(e.code==='KeyE'&&!e.repeat&&running&&!paused)toggle()});document.addEventListener('keyup',e=>keys[e.code]=false);
