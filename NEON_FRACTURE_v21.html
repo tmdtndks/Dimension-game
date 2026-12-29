@@ -61,7 +61,7 @@ function faceEnemy(x,y,z,ry=0){let m=new T.Mesh(new T.PlaneGeometry(1.2,1.5),new
 faceEnemy(0,2.5,-4.47);faceEnemy(-9,2,-7.97);faceEnemy(9,3,-9.47);
 const avatar=new T.Mesh(new T.SphereGeometry(.46,20,16),new T.MeshBasicMaterial({color:0xff264f}));scene.add(avatar);avatar.visible=false;
 const pointer={x:0,y:0,px:innerWidth/2,py:innerHeight/2};
-const aim=document.getElementById('aim'),mode=document.getElementById('mode');
+const aim=document.getElementById('aim'),mode=document.getElementById('mode');aim.style.left='50%';aim.style.top='50%';
 function surfacePoint(s,p){return s==='back'?new T.Vector3(p.x,p.y,-17.35):s==='left'?new T.Vector3(-17.35,p.y,p.z):new T.Vector3(p.x,.12,p.z)}
 function sync2(){
  const a=avatar.position, n=player.normal;
@@ -90,13 +90,13 @@ function toggle(){
   player.u=new T.Vector3().crossVectors(Math.abs(player.normal.y)>.8?new T.Vector3(0,0,-1):new T.Vector3(0,1,0),player.normal).normalize();
   player.v=new T.Vector3().crossVectors(player.normal,player.u).normalize();
   player.flatPos=player.anchor.clone().addScaledVector(player.normal,.12);
-  avatar.position.copy(player.flatPos);avatar.visible=true;cam=cam2;visibility2D(true);sync2();document.exitPointerLock?.();
- }else{visibility2D(false);cam=cam3;avatar.visible=false;cam3.position.copy(avatar.position).addScaledVector(player.normal,1.5);cam3.position.y=Math.max(1.7,cam3.position.y);player.vy=0;renderer.domElement.requestPointerLock?.()}
+  avatar.position.copy(player.flatPos);avatar.visible=true;cam=cam2;visibility2D(true);sync2();aim.style.left=pointer.px+'px';aim.style.top=pointer.py+'px';document.exitPointerLock?.();
+ }else{visibility2D(false);cam=cam3;avatar.visible=false;aim.style.left='50%';aim.style.top='50%';cam3.position.copy(avatar.position).addScaledVector(player.normal,1.5);cam3.position.y=Math.max(1.7,cam3.position.y);player.vy=0;renderer.domElement.requestPointerLock?.()}
 }
 function shoot(){if(!running||paused)return;beep();let a,dir;
 if(player.flat){a=avatar.position.clone();let ndc=new T.Vector2(pointer.x,pointer.y);ray.setFromCamera(ndc,cam2);let plane=new T.Plane();plane.setFromNormalAndCoplanarPoint(player.normal,a);let target=ray.ray.origin.clone();plane.projectPoint(target,target);dir=target.sub(a).normalize();if(dir.lengthSq()<.001)return;a.addScaledVector(dir,.5)}
 else{a=cam3.position.clone();dir=new T.Vector3(0,0,-1).applyQuaternion(cam3.quaternion)}
-for(let i=0;i<9;i++){let d=dir.clone();if(player.flat){d.addScaledVector(player.normal,0);d.applyAxisAngle(player.normal,(Math.random()-.5)*.16)}else d.add(new T.Vector3((Math.random()-.5)*.13,(Math.random()-.5)*.13,(Math.random()-.5)*.13)).normalize();
+spark(a.clone().addScaledVector(dir,.8),0xffffaa,10);for(let i=0;i<9;i++){let d=dir.clone();if(player.flat){d.addScaledVector(player.normal,0);d.applyAxisAngle(player.normal,(Math.random()-.5)*.16)}else d.add(new T.Vector3((Math.random()-.5)*.13,(Math.random()-.5)*.13,(Math.random()-.5)*.13)).normalize();
 let best=22,hit=null,point=null;
 ray.set(a,d);ray.far=22;let obs=ray.intersectObjects(obstacles.filter(o=>!player.flat||o!==player.surfaceObj),false)[0];if(obs){best=obs.distance;point=obs.point}
 for(const e of enemies){if(e.hp<=0||e.type!==(player.flat?2:3)||player.flat&&Math.abs(e.m.position.clone().sub(player.anchor).dot(player.normal))>.85)continue;let t=e.m.position.clone().sub(a),along=t.dot(d),perp=t.clone().addScaledVector(d,-along).length();if(along>0&&along<best&&perp<(e.type===2?.75:.75)){best=along;hit=e;point=a.clone().addScaledVector(d,along)}}
@@ -107,13 +107,13 @@ function update(dt){let p=cam3.position;
 if(player.flat){let dx=(+!!keys.KeyD-+!!keys.KeyA)*dt*6,dy=(+!!keys.KeyW-+!!keys.KeyS)*dt*6;let next=player.flatPos.clone().addScaledVector(player.u,dx).addScaledVector(player.v,dy);let bounds=player.surfaceObj?new T.Box3().setFromObject(player.surfaceObj):new T.Box3(new T.Vector3(-17,.1,-17),new T.Vector3(17,11,17));let q=bounds.clone().expandByScalar(.4);if(q.containsPoint(next)){player.flatPos.copy(next);avatar.position.copy(next)}sync2()}
 else{let f=new T.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new T.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),v=new T.Vector3();if(keys.KeyW)v.add(f);if(keys.KeyS)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);if(v.length())v.normalize().multiplyScalar(dt*7);let next=p.clone();next.x+=v.x;if(!collides(next))p.x=next.x;next.copy(p);next.z+=v.z;if(!collides(next))p.z=next.z;if(keys.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=20*dt;p.y+=player.vy*dt;if(p.y<1.7){p.y=1.7;player.vy=0;player.ground=true}}
 for(const e of enemies){if(e.hp<=0)continue;e.cool-=dt;if(e.type===3){let toward=p.clone().sub(e.m.position);toward.y=0;if(toward.length()<17&&toward.length()>2){let step=toward.normalize().multiplyScalar(dt*.9),n=e.m.position.clone().add(step);if(!collides(n,.8))e.m.position.copy(n)}e.m.rotation.y+=dt}else{e.m.material.opacity=.9}
-if(e.cool<=0){e.cool=e.type===2?1.5:1.2;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<22&&!blocked(a,b,e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.2):null)){line(a,b,e.type===2?0x55ff99:0xff3366);hurt(e.type===2?4:3)}}}
+if(e.cool<=0){e.cool=e.type===2?1.5:1.2;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];line(a,impact?impact.point:b,e.type===2?0x55ff99:0xff3366);if(!impact)hurt(e.type===2?4:3)}}}
 for(let i=effects.length-1;i>=0;i--){let e=effects[i];e.userData.life-=dt;if(e.userData.v)e.position.addScaledVector(e.userData.v,dt);if(e.userData.life<=0){scene.remove(e);e.geometry.dispose();effects.splice(i,1)}}
 document.getElementById('count').textContent='ENEMIES '+enemies.filter(e=>e.hp>0).length}
 let running=false,last=performance.now();function loop(t){requestAnimationFrame(loop);let dt=Math.min(.035,(t-last)/1000);last=t;if(running&&!paused)update(dt);renderer.render(scene,cam)}loop(last);
 document.getElementById('go').onclick=()=>{document.getElementById('menu').style.display='none';running=true;renderer.domElement.requestPointerLock?.()};
-renderer.domElement.onclick=()=>{if(!running||paused)return;if(!player.flat&&document.pointerLockElement!==renderer.domElement){renderer.domElement.requestPointerLock?.();return}shoot()};
-document.addEventListener('mousemove',e=>{pointer.px=e.clientX;pointer.py=e.clientY;pointer.x=e.clientX/innerWidth*2-1;pointer.y=1-e.clientY/innerHeight*2;aim.style.left=e.clientX+'px';aim.style.top=e.clientY+'px';if(!running||player.flat||document.pointerLockElement!==renderer.domElement)return;player.yaw-=e.movementX*.0022;player.pitch=T.MathUtils.clamp(player.pitch-e.movementY*.0022,-1.45,1.45);cam3.rotation.y=player.yaw;cam3.rotation.x=player.pitch});
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button!==0||!running||paused)return;if(!player.flat&&document.pointerLockElement!==renderer.domElement)renderer.domElement.requestPointerLock?.();shoot()});
+document.addEventListener('mousemove',e=>{pointer.px=e.clientX;pointer.py=e.clientY;pointer.x=e.clientX/innerWidth*2-1;pointer.y=1-e.clientY/innerHeight*2;if(player.flat){aim.style.left=e.clientX+'px';aim.style.top=e.clientY+'px'}else{aim.style.left='50%';aim.style.top='50%'}if(!running||player.flat||document.pointerLockElement!==renderer.domElement)return;player.yaw-=e.movementX*.0022;player.pitch=T.MathUtils.clamp(player.pitch-e.movementY*.0022,-1.45,1.45);cam3.rotation.y=player.yaw;cam3.rotation.x=player.pitch});
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyP'&&!e.repeat&&running)pause(!paused);if(e.code==='KeyE'&&!e.repeat&&running&&!paused)toggle()});document.addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);cam3.aspect=innerWidth/innerHeight;cam3.updateProjectionMatrix();cam2.left=-10*innerWidth/innerHeight;cam2.right=10*innerWidth/innerHeight;cam2.top=10;cam2.bottom=-10;cam2.updateProjectionMatrix()});dispatchEvent(new Event('resize'));
 </script></body></html>
