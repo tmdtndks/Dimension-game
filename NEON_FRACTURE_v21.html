@@ -9,17 +9,17 @@ const cam3=new T.PerspectiveCamera(76,innerWidth/innerHeight,.05,200);cam3.rotat
 const cam2=new T.OrthographicCamera(-10,10,6,-6,.1,100);let cam=cam3;
 scene.add(new T.HemisphereLight(0x66ffff,0x080016,1.5));
 for(const [x,z,c] of [[0,0,0x00ffff],[-10,-9,0xff00aa],[9,-12,0x00ffff]]){let l=new T.PointLight(c,45,35);l.position.set(x,6,z);scene.add(l)}
-const grid=new T.GridHelper(36,36,0x00ffff,0x07545d);scene.add(grid);
+const grid=new T.GridHelper(180,90,0x00ffff,0x07545d);scene.add(grid);
 const mat=(c,e=c)=>new T.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:.7,metalness:.3,roughness:.55});
 // Synthwave sunset: luminous striped disc at the far horizon.
 const sun=new T.Group(),sunMat=new T.MeshBasicMaterial({color:0xff578f,side:T.DoubleSide,fog:false});
 for(let j=0;j<12;j++){let y=-5+j*.85;let width=Math.sqrt(Math.max(0,36-y*y));let strip=new T.Mesh(new T.PlaneGeometry(width*2,j<5?.36:.65),sunMat);strip.position.y=y;sun.add(strip)}
 sun.position.set(0,11,-80);scene.add(sun);
-const terrainMat=mat(0x110b29,0x310b49);
-for(let i=0;i<17;i++){let x=-55+i*7;let h=4+(i*17%11);let peak=new T.Mesh(new T.ConeGeometry(4+(i%3),h,3),terrainMat);peak.position.set(x,h/2,-52-(i%3)*3);peak.rotation.y=i*.7;scene.add(peak)}
+const horizon=new T.Group();scene.add(horizon);horizon.add(sun);const terrainMat=mat(0x110b29,0x310b49);
+for(let i=0;i<17;i++){let x=-55+i*7;let h=4+(i*17%11);let peak=new T.Mesh(new T.ConeGeometry(4+(i%3),h,3),terrainMat);peak.position.set(x,h/2,-52-(i%3)*3);peak.rotation.y=i*.7;horizon.add(peak)}
 const walls=[],blocks=[];
 function solid(x,y,z,w,h,d,isBlock=false){let m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(0x07121e,0x00212b));m.position.set(x,y,z);scene.add(m);(isBlock?blocks:walls).push(m);let edges=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:isBlock?0x00ffff:0x086a75}));m.add(edges);return m}
-solid(0,6,-18,36,12,1);solid(-18,6,0,1,12,36);solid(18,6,0,1,12,36);solid(0,6,18,36,12,1);
+
 solid(0,2.5,-7,6,5,5,true);solid(-9,2,-10,4,4,4,true);solid(9,3,-12,5,6,5,true);
 const formations=[];
 function formation(x,y,z,r,h,up=true){let m=new T.Mesh(new T.ConeGeometry(r,h,3),mat(0x101629,0x17324b));m.position.set(x,y,z);if(!up)m.rotation.z=Math.PI;scene.add(m);formations.push(m);let e=new T.LineSegments(new T.EdgesGeometry(m.geometry),new T.LineBasicMaterial({color:0x26b6d1}));m.add(e);return m}
@@ -37,6 +37,7 @@ for(const obj of obstacles){
  obj.userData.ghostMaterial=ghost;
 }
 function visibility2D(on){
+ horizon.visible=!on;
  for(const obj of obstacles){
   const original=originalVisuals.get(obj),edge=obj.children.find(c=>c.isLineSegments);
   const selected=on&&obj===player.surfaceObj;
@@ -46,7 +47,7 @@ function visibility2D(on){
  grid.material.opacity=on?.15:1;grid.material.transparent=on;
 }
 function blocked(a,b,source=null){let v=b.clone().sub(a),dist=v.length();if(dist<.001)return false;let d=v.normalize();ray.set(a.clone().addScaledVector(d,.15),d);ray.far=Math.max(0,dist-.3);return ray.intersectObjects(obstacles.filter(o=>o!==source),false).length>0}
-function collides(p,r=.35){if(p.x<-17.1||p.x>17.1||p.z<-17.1||p.z>17.1)return true;for(const m of [...blocks,...formations]){let b=new T.Box3().setFromObject(m);let q=b.clampPoint(p,new T.Vector3());if(q.distanceToSquared(p)<r*r)return true}return false}
+function collides(p,r=.35){for(const m of [...blocks,...formations]){let b=new T.Box3().setFromObject(m);let q=b.clampPoint(p,new T.Vector3());if(q.distanceToSquared(p)<r*r)return true}return false}
 const player={hp:100,yaw:0,pitch:0,vy:0,ground:true,flat:false,surface:null};
 const keys={},enemies=[],effects=[];let kills=0,paused=false,volume=.35,audio=null;
 function beep(){if(!volume)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.setValueAtTime(140,audio.currentTime);o.frequency.exponentialRampToValueAtTime(48,audio.currentTime+.13);g.gain.setValueAtTime(.13*volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.15);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.16)}catch(e){}}
@@ -77,9 +78,7 @@ function toggle(){
   let hit=ray.intersectObjects(obstacles,false)[0];
   if(!hit){
    let p=cam3.position;
-   let candidates=[{d:p.y,n:new T.Vector3(0,1,0),pt:new T.Vector3(p.x,0,p.z),obj:null},
-   {d:Math.abs(p.z+17.5),n:new T.Vector3(0,0,1),pt:new T.Vector3(p.x,p.y,-17.5),obj:walls[0]},
-   {d:Math.abs(p.x+17.5),n:new T.Vector3(1,0,0),pt:new T.Vector3(-17.5,p.y,p.z),obj:walls[1]}];
+   let candidates=[{d:p.y,n:new T.Vector3(0,1,0),pt:new T.Vector3(p.x,0,p.z),obj:null}];
    for(let m of [...blocks,...formations]){let b=new T.Box3().setFromObject(m),q=b.clampPoint(p,new T.Vector3());let delta=p.clone().sub(q);if(delta.length()>.01)candidates.push({d:delta.length(),n:delta.normalize(),pt:q,obj:m})}
    candidates.sort((a,b)=>a.d-b.d);let c=candidates[0];player.normal=c.n;player.anchor=c.pt;player.surfaceObj=c.obj;
   }else{
@@ -119,7 +118,7 @@ let end=point||a.clone().addScaledVector(d,22);line(a,end,0xffffaa);if(hit){hit.
 }
 function hurt(n){player.hp=Math.max(0,player.hp-n);document.getElementById('hp').textContent='HP '+player.hp;document.getElementById('flash').style.opacity='.2';setTimeout(()=>document.getElementById('flash').style.opacity='0',100);if(!player.hp){player.hp=100;cam3.position.set(0,1.7,10);if(player.flat)toggle();document.getElementById('hp').textContent='HP 100'}}
 function update(dt){let p=cam3.position;
-if(player.flat){let dx=(+!!keys.KeyD-+!!keys.KeyA)*dt*6,dy=(+!!keys.KeyW-+!!keys.KeyS)*dt*6;let next=player.flatPos.clone().addScaledVector(player.u,dx).addScaledVector(player.v,dy);let bounds=player.surfaceObj?new T.Box3().setFromObject(player.surfaceObj):new T.Box3(new T.Vector3(-17,.1,-17),new T.Vector3(17,11,17));let q=bounds.clone().expandByScalar(.4);if(q.containsPoint(next)){player.flatPos.copy(next);avatar.position.copy(next)}sync2()}
+if(player.flat){let dx=(+!!keys.KeyD-+!!keys.KeyA)*dt*6,dy=(+!!keys.KeyW-+!!keys.KeyS)*dt*6;let next=player.flatPos.clone().addScaledVector(player.u,dx).addScaledVector(player.v,dy);let bounds=player.surfaceObj?new T.Box3().setFromObject(player.surfaceObj):new T.Box3(new T.Vector3(-90,.1,-90),new T.Vector3(90,11,90));let q=bounds.clone().expandByScalar(.4);if(q.containsPoint(next)){player.flatPos.copy(next);avatar.position.copy(next)}sync2()}
 else{let f=new T.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new T.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),v=new T.Vector3();if(keys.KeyW)v.add(f);if(keys.KeyS)v.sub(f);if(keys.KeyD)v.add(r);if(keys.KeyA)v.sub(r);if(v.length())v.normalize().multiplyScalar(dt*7);let next=p.clone();next.x+=v.x;if(!collides(next))p.x=next.x;next.copy(p);next.z+=v.z;if(!collides(next))p.z=next.z;if(keys.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=20*dt;p.y+=player.vy*dt;if(p.y<1.7){p.y=1.7;player.vy=0;player.ground=true}}
 for(const e of enemies){if(e.hp<=0)continue;e.cool-=dt;if(e.type===3){let toward=p.clone().sub(e.m.position);toward.y=0;if(toward.length()<17&&toward.length()>2){let step=toward.normalize().multiplyScalar(dt*.9),n=e.m.position.clone().add(step);if(!collides(n,.8))e.m.position.copy(n)}e.m.rotation.y+=dt}else{e.m.material.opacity=.9}
 if(e.cool<=0){e.cool=e.type===2?1.5:1.2;let a=e.m.position.clone(),b=player.flat?avatar.position.clone():p.clone();if(a.distanceTo(b)<30){let source=e.type===2?obstacles.find(o=>new T.Box3().setFromObject(o).distanceToPoint(a)<.25):null;let dir=b.clone().sub(a),dist=dir.length();dir.normalize();let origin=a.clone().addScaledVector(dir,.18);ray.set(origin,dir);ray.far=Math.max(0,dist-.3);let impact=ray.intersectObjects(obstacles.filter(o=>o!==source),false)[0];line(a,impact?impact.point:b,e.type===2?0x55ff99:0xff3366);if(!impact)hurt(e.type===2?4:3)}}}
