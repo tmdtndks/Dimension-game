@@ -194,7 +194,7 @@ function hurt(n){
 }
 
 function move(dt){
- const f=new THREE.Vector3(Math.sin(player.yaw),0,Math.cos(player.yaw));
+ const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));
  const r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));
  const v=new THREE.Vector3();
  if(keys.KeyW)v.add(f);
@@ -276,7 +276,9 @@ document.getElementById("startBtn").onclick=()=>{
  renderer.domElement.requestPointerLock?.();
 };
 document.addEventListener("mousemove",e=>{
- if(!window.started||document.pointerLockElement!==renderer.domElement||player.attached)return;
+ if(!window.started||document.pointerLockElement!==renderer.domElement)return;
+ if(player.attached)return;
+ // FPS-style mouse look: mouse right = look right, mouse up = look up.
  player.yaw-=e.movementX*.0022;
  player.pitch-=e.movementY*.0022;
  player.pitch=THREE.MathUtils.clamp(player.pitch,-1.45,1.45);
